@@ -25,7 +25,13 @@ if __name__ == "__main__":
     files = args.files
 
     # Read 32 score columns after the hash label.
-    data = [np.loadtxt(file, delimiter=",", dtype=np.uint64, skiprows=1, usecols=range(1,33)) for file in files]
+    data = []
+    for file in files:
+        try:
+            data.append(np.loadtxt(file, delimiter=",", dtype=np.uint64, skiprows=1, usecols=range(1,33)))
+        except Exception as e:
+            print(f"Error reading file '{file}': {e}", file=sys.stderr)
+            sys.exit(1)
 
     data = np.vstack(data)
     data = np.nanmax(data, axis=0)
