@@ -15,6 +15,7 @@ static struct option long_options[] = {
     {"nheight",  optional_argument, 0, 'j'},
     {"ndepth",   optional_argument, 0, 'k'},
     {"ntrength", optional_argument, 0, 'l'},
+    {"help",    no_argument, 0, 'H'},
 };
 
 int usage(char* name);
@@ -95,6 +96,8 @@ int main(int argc, char** argv)
             fflag = 1;
             filename = optarg;
             break;
+        case 'H': // help
+            return usage(argv[0]);
         }
     }
 
@@ -154,13 +157,13 @@ int main(int argc, char** argv)
 
         fftw_execute(forward_plan);
 
-        for (int y = 0; y < bheight - nheight; y++)
+        for (int y = 0; y < bheight - nheight + 1; y++)
         {
-            for (int x = 0; x < bwidth - nwidth; x++)
+            for (int x = 0; x < bwidth - nwidth + 1; x++)
             {
-                for (int z = 0; z < bdepth - ndepth; z++)
+                for (int z = 0; z < bdepth - ndepth + 1; z++)
                 {
-                    for (int w = 0; w < btrength - ntrength; w++)
+                    for (int w = 0; w < btrength - ntrength + 1; w++)
                     {
                         crop(crop_buffer, double_buffer, bwidth, bheight, bdepth, btrength, x, y, z, w, nwidth, nheight, ndepth, ntrength);
 
@@ -170,6 +173,10 @@ int main(int argc, char** argv)
 
                         fftw_execute(inverse_plan);
 
+                        // Normalize FFTW inverse transform output
+                        for (size_t i = 0; i < bsize; i++)
+                            reconstructed[i] /= bsize;
+
                         score += test(reconstructed, bsize);
                     }
                 }
@@ -177,7 +184,7 @@ int main(int argc, char** argv)
         }
     }
 
-    printf(PRIu64 "\n", score);
+    printf("%" PRIu64 "\n", score);
 
     fftw_destroy_plan(forward_plan);
     fftw_destroy_plan(crop_forward_plan);
@@ -197,7 +204,28 @@ int main(int argc, char** argv)
 
 int usage(char* name)
 {
-    printf("Usage: %s <hashname>\n", name);
+    printf("Usage: %s [OPTIONS] <hashname>\n\n", name);
+    printf("OPTIONS:\n");
+    printf("  -w, --width <N>       Buffer width (default: 128)\n");
+    printf("  -h, --height <N>      Buffer height (default: 128)\n");
+    printf("  -d, --depth <N>       Buffer depth (default: 1)\n");
+    printf("  -t, --trength <N>     Buffer strength (default: 1)\n");
+    printf("  -i, --nwidth <N>      Kernel width (default: 3)\n");
+    printf("  -j, --nheight <N>     Kernel height (default: 3)\n");
+    printf("  -k, --ndepth <N>      Kernel depth (default: 1)\n");
+    printf("  -l, --ntrength <N>    Kernel strength (default: 1)\n");
+    printf("  -x <N>                Initial x position (default: 0)\n");
+    printf("  -y <N>                Initial y position (default: 0)\n");
+    printf("  -z <N>                Initial z position (default: 0)\n");
+    printf("  -v <N>                Initial w position (default: 0)\n");
+    printf("  -r                    Use random x/y/z/w positions\n");
+    printf("  -f <filename>         Read buffer from binary file instead of hash\n");
+    printf("\n");
+    printf("EXAMPLES:\n");
+    printf("  %s myhash\n", name);
+    printf("  %s -w 256 -h 256 myhash\n", name);
+    printf("  %s -r -w 512 -h 512 myhash\n", name);
+    printf("  %s -f inputfile.bin\n", name);
     return 0;
 }
 
@@ -208,13 +236,13 @@ void crop(double* output, double* input,
 {
     memset(output, 0, bwidth * bheight * bdepth * btrength);
 
-    for (uint32_t y = yi; y < cheight; y++)
+    for (uint32_t y = yi; y < yi + cheight; y++)
     {
-        for (uint32_t x = xi; x < cwidth; x++)
+        for (uint32_t x = xi; x < xi + cwidth; x++)
         {
-            for (uint32_t z = zi; z < cdepth; z++)
+            for (uint32_t z = zi; z < zi + cdepth; z++)
             {
-                for (uint32_t w = wi; w < ctrength; w++)
+                for (uint32_t w = wi; w < wi + ctrength; w++)
                 {
                     output[((y * bwidth + x) * bdepth + z) * btrength + w] = input[((y * bwidth + x) * bdepth + z) * btrength + w];
                 }
