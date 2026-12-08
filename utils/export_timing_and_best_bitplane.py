@@ -170,6 +170,7 @@ def build_output_rows(
     timings: TimingMap,
     scores: BitplaneMap,
     best_bitplanes: int,
+    include_dev_random: bool = False,
 ) -> List[Tuple[str, float, List[Tuple[int, int]]]]:
     """Build output rows with exact and canonical name matching."""
     timing_by_canon: Dict[str, Tuple[str, float]] = {}
@@ -188,9 +189,15 @@ def build_output_rows(
         else:
             canon = _canonical_hash_name(score_hash)
             if canon not in timing_by_canon:
-                unmatched.append(score_hash)
-                continue
-            timing_hash, timing_value = timing_by_canon[canon]
+                # If include_dev_random and this is /dev/random, use it with a placeholder timing
+                if include_dev_random and score_hash == "/dev/random":
+                    timing_hash = score_hash
+                    timing_value = float('inf')  # Place last when sorting by timing
+                else:
+                    unmatched.append(score_hash)
+                    continue
+            else:
+                timing_hash, timing_value = timing_by_canon[canon]
 
         best = find_best_bitplanes(bitplanes, best_bitplanes)
         rows.append((timing_hash, timing_value, best))
@@ -226,14 +233,16 @@ def write_output(
             writer.writerow(["hash", "median_timing", "lowest_bitplane_score", "lowest_bitplane_index"])
             for name, timing, best in rows:
                 low_score, low_idx = best[0]
-                writer.writerow([name, timing, low_score, low_idx])
+                timing_str = '' if (name == "/dev/random" and timing == float('inf')) else timing
+                writer.writerow([name, timing_str, low_score, low_idx])
         else:
             header = ["hash", "median_timing"]
             for i in range(1, best_bitplanes + 1):
                 header.extend([f"best{i}_score", f"best{i}_index"])
             writer.writerow(header)
             for name, timing, best in rows:
-                row = [name, timing]
+                timing_str = '' if (name == "/dev/random" and timing == float('inf')) else timing
+                row = [name, timing_str]
                 for score, idx in best:
                     row.extend([score, idx])
                 writer.writerow(row)
@@ -329,6 +338,11 @@ def main() -> int:
         action="store_true",
         help="Sort output rows by best1 score (ascending)",
     )
+    parser.add_argument(
+        "--include-dev-random",
+        action="store_true",
+        help="Include /dev/random results (placed last when sorting by timing, suppresses its warning)",
+    )
 
     args = parser.parse_args()
 
@@ -337,15 +351,17 @@ def main() -> int:
 
     timings = load_timing_medians(Path(args.timings_csv))
     scores = merge_score_inputs([Path(p) for p in args.score_inputs], stat=args.score_stat)
-    rows = build_output_rows(timings, scores, best_bitplanes=args.best_bitplanes)
+    rows = build_output_rows(timings, scores, best_bitplanes=args.best_bitplanes, include_dev_random=args.include_dev_random)
     if args.pareto_only:
         rows = filter_pareto_frontier(rows)
     if args.sort_by_timing and args.sort_by_score:
-        rows = sorted(rows, key=lambda x: (x[2][0][0], x[1], x[0]))
+        # When sorting by both, sort by score first, then timing, with /dev/random last
+        rows = sorted(rows, key=lambda x: (x[0] == "/dev/random", x[2][0][0], x[1], x[0]))
     elif args.sort_by_score:
         rows = sorted(rows, key=lambda x: (x[2][0][0], x[0]))
     elif args.sort_by_timing:
-        rows = sorted(rows, key=lambda x: (x[1], x[0]))
+        # When sorting by timing, place /dev/random last
+        rows = sorted(rows, key=lambda x: (x[0] == "/dev/random", x[1], x[0]))
 
     out_file = Path(args.output) if args.output else None
     write_output(rows, out_file, best_bitplanes=args.best_bitplanes)
