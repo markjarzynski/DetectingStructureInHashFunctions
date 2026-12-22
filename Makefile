@@ -11,8 +11,12 @@ OBJ := $(SRC:.cpp=.o)
 
 all: structure-in-hash-functions rng2img rng2noise fft-test structure-in-hash-functions-reference
 
-structure-in-hash-functions: structure-in-hash-functions.cpp include/*.h
-	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) -I include -o structure-in-hash-functions structure-in-hash-functions.cpp
+structure-in-hash-functions: structure-in-hash-functions-cli.cpp structure-in-hash-functions.cpp structure-in-hash-functions.h include/*.h
+	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) -I include -o $@ structure-in-hash-functions-cli.cpp structure-in-hash-functions.cpp
+
+test-structure-in-hash-functions: tests/structure-in-hash-functions-test.cpp structure-in-hash-functions.cpp structure-in-hash-functions.h
+	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) -o $@ tests/structure-in-hash-functions-test.cpp structure-in-hash-functions.cpp
+	./$@
 
 rng2img: rng2img.cpp include/*.h
 	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) -I include -o rng2img rng2img.cpp
@@ -38,7 +42,7 @@ quicktest:
 testdevrandom:
 	./structure-in-noise -w 128 -h 128 -i 3 -j 3 -f devrandom
 
-.PHONY: convert archive clean clobber
+.PHONY: convert archive clean clobber test-structure-in-hash-functions
 convert:
 	for i in $(wildcard *.ppm) ; \
 	do \
@@ -53,4 +57,4 @@ clean:
 	rm -rf *.ppm *.png
 
 clobber: clean
-	rm -rf structure-in-hash-functions structure-in-hash-functions-reference rng2img rng2noise fft-test
+	rm -rf structure-in-hash-functions structure-in-hash-functions-reference rng2img rng2noise fft-test test-structure-in-hash-functions

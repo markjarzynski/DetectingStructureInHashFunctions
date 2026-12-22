@@ -32,6 +32,39 @@ To clean up compiled binaries:
 make clobber
 ```
 
+Using the analysis library
+--------------------------
+
+Include `structure-in-hash-functions.h` and compile and link
+`structure-in-hash-functions.cpp` with your project. The library itself has no
+dependencies beyond the C++ standard library, unless built with `USE_MPI`.
+
+```cpp
+#include "structure-in-hash-functions.h"
+
+structure_in_hash_functions::Options options;
+options.sample = [](std::uint32_t x, std::uint32_t y,
+                    std::uint32_t z, std::uint32_t w) {
+    return x + y + z + w; // Replace with your own sampler.
+};
+auto matches = structure_in_hash_functions::analyze(options);
+```
+
+For example, build your program with
+`g++ -std=c++11 -I/path/to/StructureInNoise your-program.cpp /path/to/StructureInNoise/structure-in-hash-functions.cpp`.
+`Options` controls the window and neighborhood dimensions, starting coordinates,
+and optional bit selection (`-1` analyzes all 32 bits). Alternatively, set
+`data` and `data_size` to a buffer of 32-bit values laid out with the fourth
+coordinate changing fastest, followed by depth, width, and height. Buffer input
+takes precedence over the sampler; starting coordinates apply only to the sampler.
+The returned array contains the ordered matching-pair count for each bit; as in
+the CLI, neighborhoods are compared by their hash. Invalid options throw
+`std::invalid_argument`.
+
+When compiled with `-DUSE_MPI`, initialize MPI before calling `analyze` on all
+ranks, and finalize it afterward. The complete result is available on rank 0.
+Run the library tests with `make test-structure-in-hash-functions`.
+
 
 Running
 -------
